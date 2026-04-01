@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <title>Financial EMI Analyzer</title>
+    <!-- Chart.js CDN for optional chart visualization (EMI vs Interest breakdown) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif;
+      }
+
+      body {
+        background: linear-gradient(145deg, #e9f0fc 0%, #d9e4f5 100%);
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+      }
+
+      /* Main Card Container */
+      .calculator-card {
+        max-width: 1200px;
+        width: 100%;
+        background: rgba(255, 255, 255, 0.98);
+        backdrop-filter: blur(0px);
+        border-radius: 2rem;
+        box-shadow: 0 25px 45px -12px rgba(0, 0, 0, 0.25),
+          0 4px 12px rgba(0, 0, 0, 0.05);
+        overflow: hidden;
+        transition: all 0.2s ease;
+      }
+
+      /* Header */
+      .card-header {
+        background: #0a2b3e;
+        padding: 1.5rem 2rem;
+        color: white;
+      }
+
+      .card-header h1 {
+        font-weight: 600;
+        font-size: 1.8rem;
+        letter-spacing: -0.3px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .card-header h1:before {
+        content: "🏦";
+        font-size: 1.9rem;
+      }
+
+      .card-header p {
+        font-size: 0.9rem;
+        opacity: 0.8;
+        margin-top: 0.3rem;
+      }
+
+      /* Two column layout for form + results */
+      .dashboard {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.8rem;
+        padding: 2rem 2rem 1.5rem 2rem;
+      }
+
+      .form-section {
+        flex: 1.2;
+        min-width: 260px;
+      }
+
+      .results-section {
+        flex: 1;
+        min-width: 240px;
+        background: #f8fafd;
+        border-radius: 1.5rem;
+        padding: 1.2rem 1.5rem;
+        box-shadow: inset 0 1px 2px #00000008,
+          0 6px 12px -8px rgba(0, 0, 0, 0.1);
+      }
+
+      /* Input Groups */
+      .input-group {
+        margin-bottom: 1.6rem;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .input-group label {
+        font-weight: 600;
+        font-size: 0.9rem;
+        margin-bottom: 0.5rem;
+        color: #1e2f3e;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .input-group label i {
+        font-style: normal;
+        font-weight: 500;
+      }
+
+      .input-field {
+        display: flex;
+        align-items: center;
+        background: white;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 1rem;
+        transition: all 0.2s;
+        overflow: hidden;
+      }
+
+      .input-field:focus-within {
+        border-color: #2c7da0;
+        box-shadow: 0 0 0 3px rgba(44, 125, 160, 0.2);
+      }
+
+      .currency-symbol,
+      .percent-symbol,
+      .year-symbol {
+        background: #f1f5f9;
+        padding: 0.75rem 0.9rem;
+        font-weight: 600;
+        color: #2c3e50;
+        border-right: 1px solid #e2e8f0;
+        font-size: 0.9rem;
+      }
+
+      .input-field input {
+        border: none;
+        padding: 0.75rem 1rem;
+        width: 100%;
+        font-size: 1rem;
+        font-weight: 500;
+        outline: none;
+        background: white;
+        color: #0f172a;
+      }
+
+      .input-field input::placeholder {
+        color: #94a3b8;
+        font-weight: 400;
+      }
+
+      /* button */
+      .calc-btn {
+        background: linear-gradient(95deg, #1e5f7a, #0f3b4f);
+        border: none;
+        width: 100%;
+        padding: 0.9rem;
+        font-size: 1.05rem;
+        font-weight: 600;
+        color: white;
+        border-radius: 1.2rem;
+        cursor: pointer;
+        transition: all 0.25s ease;
+        margin-top: 0.5rem;
+        margin-bottom: 0.5rem;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
+      }
+
+      .calc-btn:hover {
+        background: linear-gradient(95deg, #247b9e, #124c64);
+        transform: translateY(-2px);
+        box-shadow: 0 12px 20px -12px rgba(0, 0, 0, 0.3);
+      }
+
+      .calc-btn:active {
+        transform: translateY(1px);
+      }
+
+      /* error message */
+      .error-msg {
+        background: #fee2e2;
+        color: #b91c1c;
+        padding: 0.7rem 1rem;
+        border-radius: 1rem;
+        font-size: 0.85rem;
+        margin: 1rem 0 0.5rem 0;
+        text-align: center;
+        font-weight: 500;
+        border-left: 4px solid #ef4444;
+        display: none;
+      }
+
+      .error-msg.show {
+        display: block;
+      }
+
+      /* results styling */
+      .result-item {
+        background: white;
+        border-radius: 1.2rem;
+        padding: 1rem 1rem;
+        margin-bottom: 1rem;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+        border: 1px solid #eef2f8;
+      }
+
+      .result-label {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        font-weight: 600;
+        color: #5a6e7c;
+      }
+
+      .result-value {
+        font-size: 1.8rem;
+        font-weight: 800;
+        color: #0a2b3e;
+        word-break: break-word;
+        line-height: 1.2;
+        margin-top: 0.3rem;
+      }
+
+      .result-value small {
+        font-size: 0.9rem;
+        font-weight: 500;
+        color: #4b6a7c;
+      }
+
+      /* chart container */
+      .chart-section {
+        padding: 0rem 2rem 2rem 2rem;
+      }
+
+      .chart-wrapper {
+        background: #ffffff;
+        border-radius: 1.5rem;
+        padding: 1rem;
+        box-shadow: 0 8px 20px -12px rgba(0, 0, 0, 0.1);
+        border: 1px solid #ecf3f9;
+      }
+
+      .chart-title {
+        font-weight: 600;
+        margin-bottom: 0.8rem;
+        font-size: 1rem;
+        color: #1e2f3e;
+        text-align: center;
+      }
+
+      canvas {
+        max-height: 280px;
+        width: 100%;
+        margin: 0 auto;
+        display: block;
+      }
+
+      /* responsive */
+      @media (max-width: 760px) {
+        .dashboard {
+          flex-direction: column;
+          padding: 1.5rem;
+        }
+        .result-value {
+          font-size: 1.5rem;
+        }
+        .card-header h1 {
+          font-size: 1.4rem;
+        }
+        .calculator-card {
+          border-radius: 1.5rem;
+        }
+        .chart-section {
+          padding: 0rem 1.5rem 1.8rem 1.5rem;
+        }
+      }
+
+      @media (max-width: 480px) {
+        body {
+          padding: 0.8rem;
+        }
+        .result-value {
+          font-size: 1.3rem;
+        }
+      }
+
+      footer {
+        text-align: center;
+        padding: 1rem 2rem 1.5rem;
+        font-size: 0.7rem;
+        color: #7c8f9c;
+        border-top: 1px solid #eef2f8;
+        background: white;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="calculator-card">
+      <div class="card-header">
+        <h1>Financial EMI Analyzer</h1>
+        <p>
+          Plan your loan with precision · Instant EMI, interest & total cost
+        </p>
+      </div>
+
+      <div class="dashboard">
+        <!-- LEFT: Inputs Section -->
+        <div class="form-section">
+          <div class="input-group">
+            <label> Loan Amount (₹)</label>
+            <div class="input-field">
+              <span class="currency-symbol">₹</span>
+              <input
+                type="number"
+                id="loanAmount"
+                placeholder="e.g., 500000"
+                value="500000"
+                step="1000"
+              />
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label>Annual Interest Rate (%)</label>
+            <div class="input-field">
+              <input
+                type="number"
+                id="interestRate"
+                placeholder="e.g., 8.5"
+                value="8.5"
+                step="0.1"
+              />
+              <span class="percent-symbol">%</span>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label> Loan Tenure (Years)</label>
+            <div class="input-field">
+              <input
+                type="number"
+                id="loanTenure"
+                placeholder="e.g., 5"
+                value="5"
+                step="1"
+              />
+              <span class="year-symbol">yrs</span>
+            </div>
+          </div>
+
+          <button class="calc-btn" id="calculateBtn">Calculate EMI</button>
+          <div id="errorMessage" class="error-msg"></div>
+        </div>
+
+        <!-- RIGHT: Results Panel -->
+        <div class="results-section">
+          <div class="result-item">
+            <div class="result-label">MONTHLY EMI</div>
+            <div class="result-value" id="emiDisplay">₹ 0.00</div>
+          </div>
+          <div class="result-item">
+            <div class="result-label">TOTAL PAYMENT</div>
+            <div class="result-value" id="totalPaymentDisplay">₹ 0.00</div>
+          </div>
+          <div class="result-item">
+            <div class="result-label">TOTAL INTEREST</div>
+            <div class="result-value" id="totalInterestDisplay">₹ 0.00</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chart Visualization: EMI vs Interest (Principal vs Interest Breakdown) -->
+      <div class="chart-section">
+        <div class="chart-wrapper">
+          <div class="chart-title">
+            Loan Breakdown: Principal vs Total Interest
+          </div>
+          <canvas
+            id="loanChart"
+            width="400"
+            height="280"
+            style="max-height: 280px; width: auto"
+          ></canvas>
+          <p
+            style="
+              font-size: 0.7rem;
+              text-align: center;
+              margin-top: 0.5rem;
+              color: #5d7a8c;
+            "
+          >
+            Visual representation of how your total payment splits
+          </p>
+        </div>
+      </div>
+      <footer>
+        All calculations are rounded to 2 decimal places · EMI formula: [P × r ×
+        (1+r)^n] / [(1+r)^n – 1]
+      </footer>
+    </div>
+
+    <script>
+      // ---------- DOM Elements ----------
+      const loanAmountInput = document.getElementById("loanAmount");
+      const interestRateInput = document.getElementById("interestRate");
+      const loanTenureInput = document.getElementById("loanTenure");
+      const calculateBtn = document.getElementById("calculateBtn");
+      const errorDiv = document.getElementById("errorMessage");
+
+      // Result display elements
+      const emiDisplay = document.getElementById("emiDisplay");
+      const totalPaymentDisplay = document.getElementById(
+        "totalPaymentDisplay"
+      );
+      const totalInterestDisplay = document.getElementById(
+        "totalInterestDisplay"
+      );
+
+      // Chart instance reference
+      let loanChart = null;
+
+      // ---------- Helper Functions ----------
+      // Format currency in Indian rupees with 2 decimals
+      function formatCurrency(value) {
+        return (
+          "₹ " +
+          value.toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })
+        );
+      }
+
+      // Core EMI calculation logic
+      function calculateLoanEMI(principal, annualRatePercent, tenureYears) {
+        // Validate inputs: principal >0, tenure>0, annualRate >=0
+        if (
+          principal <= 0 ||
+          tenureYears <= 0 ||
+          isNaN(principal) ||
+          isNaN(tenureYears) ||
+          isNaN(annualRatePercent)
+        ) {
+          return {
+            error: true,
+            message: "Loan amount & tenure must be positive numbers.",
+          };
+        }
+        if (annualRatePercent < 0) {
+          return { error: true, message: "Interest rate cannot be negative." };
+        }
+
+        // Convert annual rate to monthly rate (decimal)
+        let monthlyRate = annualRatePercent / (12 * 100); // e.g., 8.5% => 0.085/12 = 0.00708333
+        const numberOfMonths = tenureYears * 12;
+
+        let emi = 0;
+        let totalPayment = 0;
+        let totalInterest = 0;
+
+        // Special case: Zero interest rate (avoid division by zero in formula)
+        if (monthlyRate === 0) {
+          emi = principal / numberOfMonths;
+          totalPayment = principal;
+          totalInterest = 0;
+        } else {
+          // EMI formula: EMI = P * r * (1+r)^n / ((1+r)^n - 1)
+          const powFactor = Math.pow(1 + monthlyRate, numberOfMonths);
+          emi = (principal * monthlyRate * powFactor) / (powFactor - 1);
+          totalPayment = emi * numberOfMonths;
+          totalInterest = totalPayment - principal;
+        }
+
+        // Round values to 2 decimal places for accuracy
+        emi = Math.round(emi * 100) / 100;
+        totalPayment = Math.round(totalPayment * 100) / 100;
+        totalInterest = Math.round(totalInterest * 100) / 100;
+
+        // Prevent tiny negative due to floating point (should not happen but safety)
+        if (totalInterest < 0 && totalInterest > -0.01) totalInterest = 0;
+
+        return {
+          error: false,
+          emi: emi,
+          totalPayment: totalPayment,
+          totalInterest: totalInterest,
+          principal: principal,
+          numberOfMonths: numberOfMonths,
+        };
+      }
+
+      // Update the UI with results & refresh chart
+      function updateUIAndChart(principal, emi, totalPayment, totalInterest) {
+        // Update result boxes
+        emiDisplay.innerText = formatCurrency(emi);
+        totalPaymentDisplay.innerText = formatCurrency(totalPayment);
+        totalInterestDisplay.innerText = formatCurrency(totalInterest);
+
+        // Update chart: Shows Principal vs Total Interest (clear EMI vs Interest analogy)
+        updateChartVisualization(principal, totalInterest);
+      }
+
+      // Reset UI in case of error
+      function showError(message) {
+        errorDiv.innerText = message;
+        errorDiv.classList.add("show");
+        // Clear previous results with dashes
+        emiDisplay.innerText = "₹ --";
+        totalPaymentDisplay.innerText = "₹ --";
+        totalInterestDisplay.innerText = "₹ --";
+        // Reset chart to zero values (show empty data)
+        updateChartVisualization(0, 0);
+      }
+
+      function hideError() {
+        errorDiv.classList.remove("show");
+        errorDiv.innerText = "";
+      }
+
+      // Chart.js initialization and update
+      function updateChartVisualization(principalAmount, totalInterestAmount) {
+        const ctx = document.getElementById("loanChart").getContext("2d");
+        // If chart already exists, destroy it before creating new to avoid overlap
+        if (loanChart) {
+          loanChart.destroy();
+        }
+
+        // Data for pie/doughnut chart - showing composition of total loan cost
+        // principalAmount = actual borrowed amount, totalInterestAmount = interest paid over tenure
+        // In case of error or zero, show zero values gracefully
+        const principalVal =
+          principalAmount > 0 && !isNaN(principalAmount) ? principalAmount : 0;
+        const interestVal =
+          totalInterestAmount > 0 && !isNaN(totalInterestAmount)
+            ? totalInterestAmount
+            : 0;
+
+        // Create new chart (doughnut style for modern look)
+        loanChart = new Chart(ctx, {
+          type: "doughnut",
+          data: {
+            labels: [" Principal Amount", "Total Interest (EMI component)"],
+            datasets: [
+              {
+                data: [principalVal, interestVal],
+                backgroundColor: ["#2c7da0", "#f4a261"],
+                borderWidth: 0,
+                hoverOffset: 8,
+                cutout: "55%",
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+              tooltip: {
+                callbacks: {
+                  label: function (context) {
+                    let label = context.label || "";
+                    let value = context.raw;
+                    let formatted = new Intl.NumberFormat("en-IN", {
+                      style: "currency",
+                      currency: "INR",
+                      minimumFractionDigits: 2,
+                    }).format(value);
+                    let total = context.dataset.data.reduce((a, b) => a + b, 0);
+                    let percentage =
+                      total > 0 ? ((value / total) * 100).toFixed(1) : 0;
+                    return `${label}: ${formatted} (${percentage}%)`;
+                  },
+                },
+              },
+              legend: {
+                position: "bottom",
+                labels: {
+                  font: { size: 12, weight: "500" },
+                  usePointStyle: true,
+                  boxWidth: 12,
+                },
+              },
+            },
+            layout: {
+              padding: 10,
+            },
+          },
+        });
+      }
+
+      // Main handler: get inputs, validate, compute, display results and update chart
+      function performCalculation() {
+        // Hide any previous error
+        hideError();
+
+        // Get values from inputs
+        let loanAmount = parseFloat(loanAmountInput.value);
+        let annualRate = parseFloat(interestRateInput.value);
+        let tenureYears = parseFloat(loanTenureInput.value);
+
+        // Check for empty / invalid / NaN
+        if (isNaN(loanAmount) || loanAmountInput.value.trim() === "") {
+          showError("❌ Please enter a valid Loan Amount.");
+          return;
+        }
+        if (isNaN(annualRate) || interestRateInput.value.trim() === "") {
+          showError("❌ Please enter the Annual Interest Rate.");
+          return;
+        }
+        if (isNaN(tenureYears) || loanTenureInput.value.trim() === "") {
+          showError("❌ Please enter Loan Tenure in years.");
+          return;
+        }
+
+        // Additional semantic validations
+        if (loanAmount <= 0) {
+          showError("Loan Amount must be greater than zero (₹).");
+          return;
+        }
+        if (tenureYears <= 0) {
+          showError(" Tenure must be a positive number of years.");
+          return;
+        }
+        if (annualRate < 0) {
+          showError(
+            " Interest rate cannot be negative. Use 0% for interest-free loans."
+          );
+          return;
+        }
+
+        // Perform EMI calculation
+        const result = calculateLoanEMI(loanAmount, annualRate, tenureYears);
+
+        if (result.error) {
+          showError(result.message);
+          return;
+        }
+
+        // Success: update UI with clean rounded numbers
+        updateUIAndChart(
+          loanAmount, // principal (for chart)
+          result.emi,
+          result.totalPayment,
+          result.totalInterest
+        );
+      }
+
+      // Optional: Add real-time or initial load with default values
+      function initializeWithDefault() {
+        // Set default values as defined in HTML (500000, 8.5, 5) but ensure we run calculation
+        // to display initial results and chart
+        performCalculation();
+      }
+
+      // Event listener for button
+      calculateBtn.addEventListener("click", performCalculation);
+
+      // Also allow pressing Enter key on input fields for better UX
+      const inputFields = [loanAmountInput, interestRateInput, loanTenureInput];
+      inputFields.forEach((field) => {
+        field.addEventListener("keypress", (event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            performCalculation();
+          }
+        });
+      });
+
+      // Trigger on window load to display chart with default valid values
+      window.addEventListener("DOMContentLoaded", () => {
+        initializeWithDefault();
+      });
+    </script>
+  </body>
+</html>
